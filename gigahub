@@ -1,0 +1,297 @@
+-- =========================
+-- 🗿 Giga Hub 🗿 (Full Script)
+-- =========================
+repeat task.wait() until game:IsLoaded() and game.Players.LocalPlayer
+
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+local Window = Rayfield:CreateWindow({
+    Name = "🗿 Giga Hub 🗿",
+    LoadingTitle = "Loading...",
+    LoadingSubtitle = "",
+    ConfigurationSaving = { Enabled = false }
+})
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local User = Players.LocalPlayer
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local PlaceId = game.PlaceId
+
+-- =========================
+-- 🔹 Player Controls Tab
+-- =========================
+local PlayerTab = Window:CreateTab("Player Controls")
+local humanoid
+local infJump=false
+
+local function updateHumanoid()
+    local char = User.Character or User.CharacterAdded:Wait()
+    humanoid = char:WaitForChild("Humanoid")
+end
+updateHumanoid()
+User.CharacterAdded:Connect(function()
+    task.wait(1)
+    updateHumanoid()
+end)
+
+-- WalkSpeed
+PlayerTab:CreateInput({
+    Name = "WalkSpeed (16-100)",
+    PlaceholderText = "WalkSpeed",
+    RemoveTextAfterFocusLost = true,
+    Callback = function(v)
+        local n = tonumber(v)
+        if n and humanoid then
+            humanoid.WalkSpeed = math.clamp(n,16,100)
+            Rayfield:Notify({Title="WalkSpeed Changed ✅", Content="New WalkSpeed: "..humanoid.WalkSpeed, Duration=2})
+        end
+    end
+})
+
+-- JumpPower
+PlayerTab:CreateInput({
+    Name = "JumpPower (50-200)",
+    PlaceholderText = "JumpPower",
+    RemoveTextAfterFocusLost = true,
+    Callback = function(v)
+        local n = tonumber(v)
+        if n and humanoid then
+            humanoid.JumpPower = math.clamp(n,50,200)
+            Rayfield:Notify({Title="JumpPower Changed ✅", Content="New JumpPower: "..humanoid.JumpPower, Duration=2})
+        end
+    end
+})
+
+-- Infinite Jump
+PlayerTab:CreateToggle({
+    Name="Infinite Jump",
+    CurrentValue=false,
+    Callback=function(s)
+        infJump = s
+        Rayfield:Notify({Title="Infinite Jump", Content=(s and "Enabled ✅" or "Disabled ❌"), Duration=2})
+    end
+})
+game:GetService("UserInputService").JumpRequest:Connect(function()
+    if infJump and humanoid then humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end
+end)
+
+-- =========================
+-- 🔹 Auto Tab
+-- =========================
+local AutoTab = Window:CreateTab("Auto")
+local HatchRemoteName = "HatchPetRemote"
+local RebirthRemoteName = "RequestRebirthRemote"
+local rebirthRunning=false
+
+local function getRemote(name)
+    return ReplicatedStorage:WaitForChild("Remotes"):FindFirstChild(name)
+end
+
+-- Auto Rebirth
+AutoTab:CreateSection("Auto Rebirth")
+AutoTab:CreateToggle({
+    Name="Auto Rebirth",
+    CurrentValue=false,
+    Callback=function(s)
+        rebirthRunning=s
+        if s then
+            task.spawn(function()
+                local rr=getRemote(RebirthRemoteName)
+                if rr then
+                    while rebirthRunning do
+                        pcall(function() rr:FireServer() end)
+                        task.wait(5)
+                    end
+                end
+            end)
+        end
+        Rayfield:Notify({Title="Auto Rebirth", Content=(s and "Enabled ✅" or "Disabled ❌"), Duration=2})
+    end
+})
+
+-- Auto Upgrade
+AutoTab:CreateSection("Auto Upgrade")
+local BuyUpgradeRemote = ReplicatedStorage.Remotes:WaitForChild("BuyUpgradeRemote")
+
+-- Auto GrowSpeed
+local autoGrowSpeed = false
+AutoTab:CreateToggle({
+    Name = "Auto Grow Speed",
+    CurrentValue = false,
+    Callback = function(v)
+        autoGrowSpeed = v
+        if v then
+            task.spawn(function()
+                while autoGrowSpeed do
+                    pcall(function()
+                        BuyUpgradeRemote:FireServer("GrowSpeed")
+                    end)
+                    task.wait(0.2)
+                end
+            end)
+        end
+        Rayfield:Notify({Title="Auto Grow Speed", Content=(v and "Enabled ✅" or "Disabled ❌"), Duration=2})
+    end
+})
+
+-- Auto Grow Weight (was MaxGrowthScale)
+local autoGrowWeight = false
+AutoTab:CreateToggle({
+    Name = "Auto Grow height",
+    CurrentValue = false,
+    Callback = function(v)
+        autoGrowWeight = v
+        if v then
+            task.spawn(function()
+                while autoGrowWeight do
+                    pcall(function()
+                        BuyUpgradeRemote:FireServer("MaxGrowthScale")
+                    end)
+                    task.wait(0.2)
+                end
+            end)
+        end
+        Rayfield:Notify({Title="Auto Grow height", Content=(v and "Enabled ✅" or "Disabled ❌"), Duration=2})
+    end
+})
+
+-- Auto Radius Area (was Radius)
+local autoRadiusArea = false
+AutoTab:CreateToggle({
+    Name = "Auto Radius Area",
+    CurrentValue = false,
+    Callback = function(v)
+        autoRadiusArea = v
+        if v then
+            task.spawn(function()
+                while autoRadiusArea do
+                    pcall(function()
+                        BuyUpgradeRemote:FireServer("Radius")
+                    end)
+                    task.wait(0.2)
+                end
+            end)
+        end
+        Rayfield:Notify({Title="Auto Radius Area", Content=(v and "Enabled ✅" or "Disabled ❌"), Duration=2})
+    end
+})
+
+-- =========================
+-- 🔹 Sell & Buy Tab
+-- =========================
+local SellBuyTab = Window:CreateTab("Sell & Buy")
+
+SellBuyTab:CreateSection("Sell Items")
+local SellItemsRemote = getRemote("SellItemsRemote")
+local EquipPetRemote = getRemote("EquipPetRemote")
+
+SellBuyTab:CreateButton({
+    Name="Sell Grass",
+    Callback=function()
+        if SellItemsRemote then
+            SellItemsRemote:FireServer("GrassOnly", true)
+            if EquipPetRemote then
+                EquipPetRemote:FireServer("Angel")
+                task.wait(2)
+                EquipPetRemote:FireServer("Evolved Arcc")
+            end
+        end
+        Rayfield:Notify({Title="Sell Grass ✅", Content="Sold successfully", Duration=2})
+    end
+})
+
+SellBuyTab:CreateButton({
+    Name="Sell All",
+    Callback=function()
+        if SellItemsRemote then
+            SellItemsRemote:FireServer("All", true)
+            if EquipPetRemote then
+                EquipPetRemote:FireServer("Angel")
+                task.wait(2)
+                EquipPetRemote:FireServer("Evolved Arcc")
+            end
+        end
+        Rayfield:Notify({Title="Sell All ✅", Content="Sold successfully", Duration=2})
+    end
+})
+
+-- Open Eggs with Cooldown ⏳
+SellBuyTab:CreateSection("Open Eggs")
+local eggCooldowns = {Common=5*60, Prestige=5*60, OP=60*60}
+local lastOpenTimes = {Common=0, Prestige=0, OP=0}
+
+local function openEgg(egg)
+    local remote = getRemote(HatchRemoteName)
+    if remote then
+        local now=os.time()
+        local remaining = eggCooldowns[egg] - (now - lastOpenTimes[egg])
+        if remaining > 0 then
+            local minutes = math.floor(remaining/60)
+            local seconds = remaining % 60
+            Rayfield:Notify({Title="⏳ "..egg.." Egg", Content="Wait "..minutes.."m "..seconds.."s", Duration=3})
+            return
+        end
+        remote:InvokeServer(egg)
+        lastOpenTimes[egg]=os.time()
+        Rayfield:Notify({Title="✅ "..egg.." Egg", Content="Egg opened successfully!", Duration=3})
+    end
+end
+
+SellBuyTab:CreateButton({Name="Open Common Egg", Callback=function() openEgg("Common") end})
+SellBuyTab:CreateButton({Name="Open Prestige Egg", Callback=function() openEgg("Prestige") end})
+SellBuyTab:CreateButton({Name="Open OP Egg", Callback=function() openEgg("OP") end})
+
+-- =========================
+-- 🔹 Settings Tab
+local SettingsTab = Window:CreateTab("Settings")
+SettingsTab:CreateSection("Server Management")
+
+-- Rejoin Server
+SettingsTab:CreateButton({
+    Name = "Rejoin Server",
+    Callback = function()
+        Rayfield:Notify({Title="Rejoin Server ✅", Content="Attempting to rejoin...", Duration=3})
+        local success, err = pcall(function()
+            TeleportService:Teleport(PlaceId, Players.LocalPlayer)
+        end)
+        if not success then
+            Rayfield:Notify({Title="Error", Content=tostring(err), Duration=3})
+        end
+    end
+})
+
+-- Server Hop
+SettingsTab:CreateButton({
+    Name = "Server Hop",
+    Callback = function()
+        Rayfield:Notify({Title="Server Hop ⏳", Content="Searching for new server...", Duration=3})
+        task.spawn(function()
+            local success, servers = pcall(function()
+                return HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/"..PlaceId.."/servers/Public?sortOrder=Asc&limit=100"))
+            end)
+            if success and servers and servers.data then
+                local targetServer
+                for _, server in ipairs(servers.data) do
+                    if server.playing < server.maxPlayers and server.id ~= game.JobId then
+                        targetServer = server.id
+                        break
+                    end
+                end
+                if targetServer then
+                    Rayfield:Notify({Title="Server Hop ✅", Content="Teleporting to new server...", Duration=3})
+                    TeleportService:TeleportToPlaceInstance(PlaceId, targetServer, Players.LocalPlayer)
+                else
+                    Rayfield:Notify({Title="Server Hop", Content="No available servers found", Duration=3})
+                end
+            else
+                Rayfield:Notify({Title="Server Hop ❌", Content="Failed to fetch servers", Duration=3})
+            end
+        end)
+    end
+})
+
+-- =========================
+-- 🔹 Script Ready Notification
+-- =========================
+Rayfield:Notify({Title="✅ Script executed", Content="Giga Hub loaded", Duration=3})
